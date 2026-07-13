@@ -168,6 +168,29 @@ run '~/.tmux/plugins/tpm/tpm'
 Thanks to Christopher Sexton who provided the updated tmux configuration in
 [this blog post][].
 
+### herdr
+
+This plugin also supports herdr, a terminal workspace manager, as an
+alternative to tmux. herdr support is detected automatically: if the `$TMUX`
+environment variable is empty and `$HERDR_ENV` is set, the same
+`<ctrl-h/j/k/l>` mappings shell out to `herdr pane focus --direction
+<left|right|up|down> --pane $HERDR_PANE_ID` instead of tmux's `select-pane`
+whenever Vim is at the edge of its splits. No herdr-side configuration is
+required.
+
+herdr support is Vim-to-herdr only: moving focus from Vim into a
+neighboring herdr pane works, but herdr key bindings cannot dispatch back
+into Vim conditionally, so there's no herdr-to-Vim direction to configure.
+Only the four directional mappings are supported; `<ctrl-\>` ("previous
+split") has no herdr equivalent and simply falls back to plain Vim window
+navigation when running under herdr. If you'd rather call the herdr-specific
+commands directly, `HerdrNavigateLeft`, `HerdrNavigateDown`,
+`HerdrNavigateUp`, and `HerdrNavigateRight` are also defined when herdr is
+detected.
+
+If both `$TMUX` and `$HERDR_ENV` are set (e.g. tmux running inside a herdr
+pane), tmux takes priority.
+
 Configuration
 -------------
 

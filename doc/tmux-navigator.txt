@@ -15,6 +15,14 @@ tmux splits using a consistent set of hotkeys.
 
 NOTE: This requires tmux v1.8 or higher.
 
+herdr is also supported as an alternative outer multiplexer: when $TMUX is
+empty and $HERDR_ENV is set, the same mappings shell out to
+`herdr pane focus` instead of tmux's `select-pane`. This is Vim->herdr only
+(no herdr->Vim direction) and covers the four directional mappings only;
+{Previous-Mapping} has no herdr equivalent and falls back to plain Vim
+window navigation. See HerdrNavigateLeft/Down/Up/Right in the plugin source
+for the herdr-specific commands.
+
 ==============================================================================
 CONFIGURATION                             *tmux-navigator-configuration*
 

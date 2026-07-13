@@ -14,6 +14,20 @@ function! s:VimNavigate(direction)
   endtry
 endfunction
 
+" Determines which outer multiplexer (if any) vim should forward navigation
+" to once it can't move any further within its own splits. tmux takes
+" priority when both $TMUX and $HERDR_ENV are set, since tmux is historically
+" the "inner" case (e.g. tmux running inside a herdr pane).
+function! s:NavigatorBackend()
+  if !empty($TMUX)
+    return 'tmux'
+  elseif !empty($HERDR_ENV)
+    return 'herdr'
+  else
+    return ''
+  endif
+endfunction
+
 if !get(g:, 'tmux_navigator_no_mappings', 0)
   nnoremap <silent> <c-h> :<C-U>TmuxNavigateLeft<cr>
   nnoremap <silent> <c-j> :<C-U>TmuxNavigateDown<cr>
@@ -40,7 +54,9 @@ if !get(g:, 'tmux_navigator_no_mappings', 0)
   endif
 endif
 
-if empty($TMUX)
+let s:navigator_backend = s:NavigatorBackend()
+
+if s:navigator_backend ==# ''
   command! TmuxNavigateLeft call s:VimNavigate('h')
   command! TmuxNavigateDown call s:VimNavigate('j')
   command! TmuxNavigateUp call s:VimNavigate('k')
@@ -49,6 +65,48 @@ if empty($TMUX)
   finish
 endif
 
+if s:navigator_backend ==# 'herdr'
+  command! TmuxNavigateLeft call s:HerdrAwareNavigate('h')
+  command! TmuxNavigateDown call s:HerdrAwareNavigate('j')
+  command! TmuxNavigateUp call s:HerdrAwareNavigate('k')
+  command! TmuxNavigateRight call s:HerdrAwareNavigate('l')
+  " herdr has no "previous pane" verb, so this stays a plain vim navigation.
+  command! TmuxNavigatePrevious call s:VimNavigate('p')
+
+  command! HerdrNavigateLeft call s:HerdrAwareNavigate('h')
+  command! HerdrNavigateDown call s:HerdrAwareNavigate('j')
+  command! HerdrNavigateUp call s:HerdrAwareNavigate('k')
+  command! HerdrNavigateRight call s:HerdrAwareNavigate('l')
+
+  let s:herdr_direction_from_wincmd = {'h': 'left', 'j': 'down', 'k': 'up', 'l': 'right'}
+
+  function! s:HerdrCommand(args)
+    let cmd = 'herdr ' . a:args
+    let l:x = &shellcmdflag
+    let &shellcmdflag = '-c'
+    let retval = system(cmd)
+    let &shellcmdflag = l:x
+    return retval
+  endfunction
+
+  " Moves the vim split in the given direction. If vim can't move any
+  " further (we're at the edge of the tab page), forwards the move to herdr
+  " so it can focus a neighboring pane. herdr has no equivalent of tmux's
+  " "previous pane" toggle, so directions outside h/j/k/l (i.e. 'p') are
+  " left entirely to s:VimNavigate above and never shelled out.
+  function! s:HerdrAwareNavigate(direction)
+    let nr = winnr()
+    call s:VimNavigate(a:direction)
+    if nr == winnr() && has_key(s:herdr_direction_from_wincmd, a:direction)
+      let args = 'pane focus --direction ' . s:herdr_direction_from_wincmd[a:direction] . ' --pane ' . shellescape($HERDR_PANE_ID)
+      silent call s:HerdrCommand(args)
+    endif
+  endfunction
+
+  finish
+endif
+
+" s:navigator_backend ==# 'tmux' below this point; unchanged tmux behavior.
 command! TmuxNavigateLeft call s:TmuxAwareNavigate('h')
 command! TmuxNavigateDown call s:TmuxAwareNavigate('j')
 command! TmuxNavigateUp call s:TmuxAwareNavigate('k')
